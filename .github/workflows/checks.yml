@@ -1,0 +1,41 @@
+name: Checks
+on:
+  push:
+    paths: ['programs/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+# Every program prints one line that begins with RESULT and ends with exit code 1 if anything is wrong. The last step counts the lines.
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+        working-directory: programs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install "numpy>=2,<3" "mpmath>=1.3,<2"
+      - name: Reduced equations of the charged holes, and a control that must fail
+        run: |
+          python3 check_reduction.py | tee -a out.txt
+          python3 check_reduction.py control | tee -a out.txt
+      - name: Reduced equations for products of spheres, and a control that must fail
+        run: |
+          python3 check_products.py | tee -a out.txt
+          python3 check_products.py control | tee -a out.txt
+      - name: Known rotating vacuum holes
+        run: python3 check_known.py | tee -a out.txt
+      - name: Identities of Section 6
+        run: python3 check_identities.py | tee -a out.txt
+      - name: Floating-point values
+        run: python3 values_products.py | tee -a out.txt
+      - name: Seven results, all passed
+        run: |
+          grep '^RESULT' out.txt
+          test "$(grep -c '^RESULT.*PASSED$' out.txt)" -eq 7
+          test "$(grep -c '^RESULT' out.txt)" -eq 7
